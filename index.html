@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>極值理論 Extreme Value Lab｜GEV × GPD 與 Return Level 輪廓概似</title>
+<style>
+:root{--bg:#0c1618;--card:#142326;--card2:#1a2e31;--ink:#e9f4f2;--mut:#9db8b4;--acc:#2dd4bf;--acc2:#fbbf24;--acc3:#fb7185;--line:#27444a;--good:#7ee787;--bad:#ff7b72}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1100px 500px at 90% -10%,#17505a 0,var(--bg) 55%);color:var(--ink);line-height:1.55}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 14px 40px}
+header{padding:22px 4px 8px}.kicker{color:var(--acc);letter-spacing:.18em;font-size:.78rem;font-weight:700}
+h1{margin:.25em 0 .15em;font-size:clamp(1.7rem,5.5vw,2.6rem);line-height:1.15}
+h1 .en{color:var(--mut);font-size:.52em;font-weight:600;display:block;margin-top:.2em}
+.lede{color:var(--mut);max-width:46em;margin:.4em 0 0}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 10px;font-size:1.08rem}.card h2 .tag{color:var(--acc);font-size:.78rem;letter-spacing:.1em;margin-right:.5em}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:760px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c3{grid-template-columns:repeat(3,1fr)}}
+label.ctl{display:block;font-size:.86rem;color:var(--mut);margin:10px 0 2px}
+label.ctl b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+select,input[type=number]{width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:#0e1d20;color:var(--ink);font-size:1rem}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{appearance:none;border:1px solid var(--line);background:#1d3a40;color:var(--ink);padding:10px 16px;border-radius:999px;font-size:.95rem;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--acc)}button.primary{background:var(--acc);color:#04231f;font-weight:700;border-color:transparent}
+button[aria-pressed=true]{background:var(--acc2);color:#2b1d00;font-weight:700;border-color:transparent}
+canvas{display:block;width:100%;height:auto;background:#0a1517;border:1px solid var(--line);border-radius:12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--mut);margin:8px 2px 0}
+.sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#0e1d20;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .v{font-size:1.18rem;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .k{font-size:.76rem;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}.scroll{overflow-x:auto}
+.note{font-size:.86rem;color:var(--mut)}.note b{color:var(--ink)}
+.formula{background:#0e1d20;border:1px solid var(--line);border-radius:12px;padding:10px 14px;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem;margin:8px 0}
+footer{color:var(--mut);font-size:.82rem;border-top:1px solid var(--line);margin-top:26px;padding-top:14px}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;border:1px solid var(--line);font-size:.78rem;color:var(--mut)}
+.ok{color:var(--good)}.warn{color:var(--acc2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STATISTICS LAB · 629</div>
+  <h1>極值理論<span class="en">Extreme Value Lab — GEV × GPD &amp; Profile-Likelihood Return Levels</span></h1>
+  <p class="lede">「百年一遇」到底多大？<b>GEV</b> 擬合區塊最大值、<b>GPD</b> 擬合超閾值超出量，兩條路估同一個尾巴。
+  難處在<b>形狀參數 ξ</b>（決定尾巴是重尾、指數還是 有上界）與<b>外推不確定性</b>：
+  return level 的信賴區間強烈不對稱，對稱的 delta-method 區間會騙你——所以本頁用<b>輪廓概似</b>算區間。</p>
+</header>
+
+<section class="card">
+  <h2><span class="tag">DATA</span>合成日資料（教學模型 · 示意母體）</h2>
+  <div class="btnrow" id="presets" role="group" aria-label="尾巴型態">
+    <button data-xi="0.25" aria-pressed="true">重尾 ξ=+0.25（Fréchet）</button>
+    <button data-xi="0" aria-pressed="false">指數尾 ξ=0（Gumbel）</button>
+    <button data-xi="-0.25" aria-pressed="false">有上界 ξ=−0.25（Weibull）</button>
+  </div>
+  <div class="grid c3">
+    <div><label class="ctl" for="xi">真形狀參數 ξ <b id="xi-v"></b></label>
+      <input type="range" id="xi" min="-0.45" max="0.55" step="0.01" value="0.25"></div>
+    <div><label class="ctl" for="years">年數（區塊數）<b id="years-v"></b></label>
+      <input type="range" id="years" min="20" max="150" step="5" value="60"></div>
+    <div><label class="ctl" for="seed">隨機種子</label>
+      <input type="number" id="seed" value="11" min="1" max="999999"></div>
+  </div>
+  <div class="btnrow"><button class="primary" id="regen">重新產生資料</button>
+    <span class="pill" id="data-pill"></span></div>
+  <p class="note">日資料為<b>合成範例</b>（示意母體：ξ&gt;0 用 |Student-t<sub>1/ξ</sub>|、ξ≈0 用指數、ξ&lt;0 用有上界冪尾，
+  三者理論 ξ 皆如滑桿所示；位置 10、尺度 8，可想成日雨量 mm 的示意）。
+  每年 365 日取最大值 → GEV 樣本；全體日資料取超閾值超出量 → GPD 樣本。理論 return level 由母體分位數近似，供對照。</p>
+</section>
+
+<section class="card">
+  <h2><span class="tag">FIT</span>閾值與重現期</h2>
+  <div class="grid c3">
+    <div><label class="ctl" for="threshq">GPD 閾值分位數 <b id="threshq-v"></b></label>
+      <input type="range" id="threshq" min="0.90" max="0.995" step="0.005" value="0.98"></div>
+    <div><label class="ctl" for="period">重現期 T（年，log 尺度）<b id="period-v"></b></label>
+      <input type="range" id="period" min="0.3" max="3" step="0.01" value="2"></div>
+    <div class="btnrow" style="align-items:end"><span class="pill" id="fit-pill"></span></div>
+  </div>
+  <p class="note">閾值太低 → GPD 漸近近似不成立（偏差）；太高 → 超出量太少（變異爆炸）。
+  下方閾值穩定圖與平均超出圖就是選閾值的診斷工具。T 遠大於資料年數即為外推，區間寬度會誠實地爆炸。</p>
+  <div class="stats" id="stats" style="margin-top:12px"></div>
+</section>
+
+<section class="card">
+  <h2><span class="tag">RETURN LEVEL</span>Return level 圖（輪廓概似區間）</h2>
+  <canvas id="cv-rl" width="980" height="400" aria-label="return level 圖"></canvas>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--acc)"></i>GEV 估計＋95% 輪廓概似帶</span>
+    <span><i class="sw" style="background:var(--acc2)"></i>GPD 估計（虛線帶＝delta-method 對照）</span>
+    <span><i class="sw" style="background:var(--acc3)"></i>年最大值觀測</span>
+    <span><i class="sw" style="background:#e9f4f2"></i>母體理論近似（範例答案）</span>
+  </div>
+  <p class="note">注意輪廓帶的<b>不對稱</b>：上界遠比下界離估計值遠（ξ 的不確定性向外推方向放大），
+  且 T 越大越誇張。對稱區間（GPD 虛線帶）低估上行風險——工程設計若只看點估計＋對稱誤差，會系統性低估百年事件。</p>
+</section>
+
+<div class="grid c2">
+  <section class="card">
+    <h2><span class="tag">DIAGNOSTIC</span>GEV QQ 圖</h2>
+    <canvas id="cv-qq" width="500" height="320" aria-label="GEV QQ 圖"></canvas>
+    <p class="note">年最大值經驗分位 vs 擬合 GEV 分位；貼近對角線代表擬合良好，右上端偏離最值得警惕（那正是外推依據）。</p>
+  </section>
+  <section class="card">
+    <h2><span class="tag">THRESHOLD</span>閾值穩定性 ξ(u)、σ*(u)</h2>
+    <canvas id="cv-stab" width="500" height="320" aria-label="閾值穩定圖"></canvas>
+    <p class="note">GPD 理論：閾值夠高後 ξ(u) 與修正尺度 σ*(u)=σ<sub>u</sub>−ξu 應大致恆定。
+    找「開始穩定」處選閾值；目前閾值以直線標示。虛線為真 ξ（範例）。</p>
+  </section>
+</div>
+<section class="card">
+  <h2><span class="tag">MEAN EXCESS</span>平均超出圖 e(u) = E[X−u | X&gt;u]</h2>
+  <canvas id="cv-me" width="980" height="240" aria-label="平均超出圖"></canvas>
+  <p class="note">GPD 尾巴下 e(u) 對 u 為線性，斜率 ξ/(1−ξ)：上揚＝重尾、水平＝指數尾、下彎＝有上界。
+  這是最直觀的尾巴形狀診斷（示意，尾端點數少、噪聲大）。</p>
+</section>
+
+<section class="card">
+  <h2><span class="tag">DETAIL</span>各重現期 return level 與 95% 輪廓概似區間</h2>
+  <div class="scroll"><table id="tbl">
+    <thead><tr><th>重現期 T（年）</th><th>GEV 估計</th><th>GEV 輪廓 95% CI</th><th>GPD 估計</th><th>GPD 輪廓 95% CI</th><th>母體理論近似</th></tr></thead>
+    <tbody></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2><span class="tag">THEORY</span>原理速記</h2>
+  <div class="formula">GEV: G(z)=exp{−[1+ξ(z−μ)/σ]<sup>−1/ξ</sup>},&nbsp; z<sub>T</sub>=μ+(σ/ξ){[−ln(1−1/T)]<sup>−ξ</sup>−1}</div>
+  <div class="formula">GPD: P(X−u&gt;y|X&gt;u)=[1+ξy/σ<sub>u</sub>]<sup>−1/ξ</sup>,&nbsp; z<sub>T</sub>=u+(σ<sub>u</sub>/ξ){(T·n<sub>y</sub>·ζ<sub>u</sub>)<sup>ξ</sup>−1}</div>
+  <p class="note">ξ&gt;0 重尾（Fréchet，無上界、冪律衰減）、ξ=0 指數尾（Gumbel）、ξ&lt;0 有有限上界 μ−σ/ξ（Weibull）。
+  兩模型共享同一個 ξ——本頁可直接對照 GEV 與 GPD 的 ξ 估計是否一致，這是實務上的重要一致性檢查。
+  擬合皆為最大概似（自寫 Nelder–Mead、多起點、支撐集 1+ξ(x−μ)/σ&gt;0 以懲罰強制）。</p>
+  <div class="formula">輪廓概似 CI: { z : 2[ℓ(θ̂) − ℓ<sub>p</sub>(z)] ≤ 3.84 },&nbsp; ℓ<sub>p</sub>(z)=max<sub>其餘參數</sub> ℓ（z<sub>T</sub>=z 約束下）</div>
+  <p class="note">實作上把 μ（GEV）或 σ<sub>u</sub>（GPD）以 z<sub>T</sub>=z 反解代入，對其餘參數重新最佳化，
+  再以二分法找偏差統計量跨越 χ²<sub>1,0.95</sub>=3.84 的兩側根。區間不對稱、且在 ξ 不確定時上界可能極寬甚至無界——
+  這是外推問題的真實形狀，不是數值毛病（教學模型；實務另需考慮相依性、非平穩性與去叢集）。</p>
+</section>
+
+<footer>
+  <b>免責聲明</b>：本頁為非營利教育用途之教學模型，資料為合成範例（示意母體、獨立同分布假設），
+  結果僅供學習與示意，不構成任何水文、氣候、工程設計、保險或風險管理決策依據。實際極值分析須處理相依性、趨勢與資料品質。
+  <br>Extreme Value Lab — GEV × GPD · 單檔離線頁面，無外部資源。
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- seeded RNG + samplers ---------- */
+function makeRng(seed){
+  let a=(seed>>>0)||1,spare=null;
+  function next(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  next.normal=function(){if(spare!==null){const v=spare;spare=null;return v;}
+    let u=0,v=0,s=0;do{u=next()*2-1;v=next()*2-1;s=u*u+v*v;}while(s>=1||s===0);
+    const m=Math.sqrt(-2*Math.log(s)/s);spare=v*m;return u*m;};
+  next.gamma=function(shape){ // Marsaglia–Tsang
+    if(shape<1){const u=Math.max(1e-12,next());return next.gamma(shape+1)*Math.pow(u,1/shape);}
+    const d=shape-1/3,c=1/Math.sqrt(9*d);
+    for(;;){let x=next.normal(),v=1+c*x;if(v<=0)continue;v=v*v*v;
+      const u=next();
+      if(u<1-0.0331*x*x*x*x||Math.log(u)<0.5*x*x+d*(1-v+Math.log(v)))return d*v;}
+  };
+  return next;
+}
+/* ---------- Student-t CDF/quantile via incomplete beta ---------- */
+function betacf(a,b,x){
+  const MAXIT=200,EPS=3e-14,FPMIN=1e-300;
+  const qab=a+b,qap=a+1,qam=a-1;
+  let c=1,d=1-qab*x/qap;if(Math.abs(d)<FPMIN)d=FPMIN;d=1/d;let h=d;
+  for(let m=1;m<=MAXIT;m++){
+    const m2=2*m;
+    let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d;const del=d*c;h*=del;
+    if(Math.abs(del-1)<EPS)break;
+  }
+  return h;
+}
+function logGamma(x){ // Lanczos
+  const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,
+    771.32342877765313,-176.61502916214059,12.507343278686905,
+    -0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
+  if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-logGamma(1-x);
+  x-=1;let a=c[0];const t=x+7.5;
+  for(let i=1;i<c.length;i++)a+=c[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+function regIncompleteBeta(x,a,b){
+  if(x<=0)return 0;if(x>=1)return 1;
+  const bt=Math.exp(logGamma(a+b)-logGamma(a)-logGamma(b)+a*Math.log(x)+b*Math.log(1-x));
+  if(x<(a+1)/(a+b+2))return bt*betacf(a,b,x)/a;
+  return 1-bt*betacf(b,a,1-x)/b;
+}
+function tCDF(t,df){
+  const x=df/(df+t*t),ib=regIncompleteBeta(x,df/2,0.5);
+  return t>=0?1-0.5*ib:0.5*ib;
+}
+function tQuantile(p,df){
+  if(p<=0)return -Infinity;if(p>=1)return Infinity;if(p===0.5)return 0;
+  let lo=-1,hi=1;
+  while(tCDF(lo,df)>p)lo*=2;
+  while(tCDF(hi,df)<p)hi*=2;
+  for(let i=0;i<90;i++){const mid=(lo+hi)/2;if(tCDF(mid,df)<p)lo=mid;else hi=mid;}
+  return (lo+hi)/2;
+}
+/* ---------- synthetic parent (teaching model, known xi) ---------- */
+const PARENT={loc:10,scale:8,upper:34}; // upper = loc + 3*scale
+function parentSample(xi,rng){
+  if(xi>0.03){const df=1/xi;
+    const chi2=2*rng.gamma(df/2);
+    return PARENT.loc+PARENT.scale*Math.abs(rng.normal()/Math.sqrt(chi2/df));}
+  if(xi<-0.03){const alpha=-1/xi;
+    return PARENT.upper-3*PARENT.scale*Math.pow(Math.max(1e-12,rng()),1/alpha);}
+  return PARENT.loc-PARENT.scale*Math.log(Math.max(1e-12,1-rng())); // exponential
+}
+function parentQuantile(xi,p){
+  if(xi>0.03)return PARENT.loc+PARENT.scale*tQuantile((1+p)/2,1/xi);
+  if(xi<-0.03){const alpha=-1/xi;
+    return PARENT.upper-3*PARENT.scale*Math.pow(1-p,1/alpha);}
+  return PARENT.loc-PARENT.scale*Math.log(1-p);
+}
+function theoreticalReturnLevel(xi,T,nPerYear){
+  // level exceeded by daily obs with prob 1/(T*nPerYear): annual-max approx
+  return parentQuantile(xi,1-1/(T*(nPerYear||365)));
+}
+function generateDaily(xi,years,seed){
+  const rng=makeRng(seed),n=years*365,daily=new Array(n),annualMax=[];
+  for(let yr=0;yr<years;yr++){let mx=-Infinity;
+    for(let d=0;d<365;d++){const v=parentSample(xi,rng);daily[yr*365+d]=v;if(v>mx)mx=v;}
+    annualMax.push(mx);}
+  return{daily,annualMax};
+}
+/* ---------- GEV ---------- */
+function gevCDF(z,mu,sigma,xi){
+  const t=(z-mu)/sigma;
+  if(Math.abs(xi)<1e-10)return Math.exp(-Math.exp(-t));
+  const s=1+xi*t;
+  if(s<=0)return xi>0?0:1;
+  return Math.exp(-Math.pow(s,-1/xi));
+}
+function gevQuantile(p,mu,sigma,xi){
+  const y=-Math.log(p);
+  if(Math.abs(xi)<1e-10)return mu-sigma*Math.log(y);
+  return mu+sigma/xi*(Math.pow(y,-xi)-1);
+}
+function gevReturnLevel(T,mu,sigma,xi){return gevQuantile(1-1/T,mu,sigma,xi);}
+function gevLogLik(data,mu,sigma,xi){
+  if(!(sigma>0))return -Infinity;
+  const n=data.length;let ll=0;
+  if(Math.abs(xi)<1e-10){
+    for(const x of data){const t=(x-mu)/sigma;ll+=-Math.log(sigma)-t-Math.exp(-t);}
+    return ll;
+  }
+  for(const x of data){
+    const s=1+xi*(x-mu)/sigma;
+    if(s<=0)return -Infinity;
+    ll+=-Math.log(sigma)-(1+1/xi)*Math.log(s)-Math.pow(s,-1/xi);
+  }
+  return ll;
+}
+function gevRandom(mu,sigma,xi,rng){return gevQuantile(Math.min(1-1e-12,Math.max(1e-12,rng())),mu,sigma,xi);}
+/* ---------- GPD (exceedances y>=0 over threshold u) ---------- */
+function gpdCDF(y,sigma,xi){
+  if(y<0)return 0;
+  if(Math.abs(xi)<1e-10)return 1-Math.exp(-y/sigma);
+  const s=1+xi*y/sigma;
+  if(s<=0)return 1;
+  return 1-Math.pow(s,-1/xi);
+}
+function gpdQuantile(p,sigma,xi){
+  if(Math.abs(xi)<1e-10)return -sigma*Math.log(1-p);
+  return sigma/xi*(Math.pow(1-p,-xi)-1);
+}
+function gpdLogLik(exceed,sigma,xi){
+  if(!(sigma>0))return -Infinity;
+  let ll=0;
+  if(Math.abs(xi)<1e-10){
+    for(const y of exceed)ll+=-Math.log(sigma)-y/sigma;
+    return ll;
+  }
+  for(const y of exceed){
+    const s=1+xi*y/sigma;
+    if(s<=0)return -Infinity;
+    ll+=-Math.log(sigma)-(1+1/xi)*Math.log(s);
+  }
+  return ll;
+}
+function gpdReturnLevel(T,u,sigma,xi,zeta,nPerYear){
+  const m=T*(nPerYear||365)*zeta;
+  if(Math.abs(xi)<1e-10)return u+sigma*Math.log(m);
+  return u+sigma/xi*(Math.pow(m,xi)-1);
+}
+function gpdRandom(sigma,xi,rng){return gpdQuantile(Math.min(1-1e-12,rng()),sigma,xi);}
+/* ---------- Nelder–Mead ---------- */
+function nelderMead(f,x0,step,opts){
+  const o=Object.assign({maxIter:800,tol:1e-10},opts||{});
+  const n=x0.length;
+  let simplex=[x0.slice()];
+  for(let i=0;i<n;i++){const p=x0.slice();p[i]+=Array.isArray(step)?step[i]:step;simplex.push(p);}
+  let vals=simplex.map(f),iter=0;
+  const centroid=exclude=>{const c=new Array(n).fill(0);
+    simplex.forEach((p,i)=>{if(i!==exclude)for(let j=0;j<n;j++)c[j]+=p[j]/n;});return c;};
+  for(iter=0;iter<o.maxIter;iter++){
+    const order=vals.map((v,i)=>i).sort((a,b)=>vals[a]-vals[b]);
+    simplex=order.map(i=>simplex[i]);vals=order.map(i=>vals[i]);
+    let spread=0;for(let i=1;i<=n;i++)spread=Math.max(spread,Math.abs(vals[i]-vals[0]));
+    if(spread<o.tol)break;
+    const c=centroid(n),worst=simplex[n];
+    const xr=c.map((v,j)=>v+(v-worst[j])),fr=f(xr);
+    if(fr<vals[0]){
+      const xe=c.map((v,j)=>v+2*(v-worst[j])),fe=f(xe);
+      if(fe<fr){simplex[n]=xe;vals[n]=fe;}else{simplex[n]=xr;vals[n]=fr;}
+    }else if(fr<vals[n-1]){simplex[n]=xr;vals[n]=fr;}
+    else{
+      const xc=c.map((v,j)=>v+0.5*(worst[j]-v)),fc=f(xc);
+      if(fc<vals[n]){simplex[n]=xc;vals[n]=fc;}
+      else{for(let i=1;i<=n;i++){
+        simplex[i]=simplex[i].map((v,j)=>simplex[0][j]+0.5*(v-simplex[0][j]));
+        vals[i]=f(simplex[i]);}}
+    }
+  }
+  const best=vals.indexOf(Math.min(...vals));
+  return{x:simplex[best],fx:vals[best],iter};
+}
+function median(a){const s=[...a].sort((x,y)=>x-y),m=s.length>>1;
+  return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function quantileOf(data,q){
+  const s=[...data].sort((a,b)=>a-b);
+  const i=Math.min(s.length-1,Math.max(0,Math.floor(q*s.length)));
+  return s[i];
+}
+/* ---------- MLE fits ---------- */
+function fitGEV(data){
+  const mu0=median(data);
+  const iqr=Math.max(1e-6,quantileOf(data,0.75)-quantileOf(data,0.25));
+  const sig0=Math.max(1e-6,iqr/1.35);
+  let best=null;
+  for(const xi0 of[-0.2,0,0.2]){
+    const obj=p=>{
+      const mu=p[0],sigma=Math.exp(p[1]),xi=p[2];
+      if(xi<-0.8||xi>1.2)return 1e12+1e6*Math.abs(xi);
+      const ll=gevLogLik(data,mu,sigma,xi);
+      return isFinite(ll)?-ll:1e12;
+    };
+    const r=nelderMead(obj,[mu0,Math.log(sig0),xi0],[sig0*0.3,0.25,0.12],{maxIter:600});
+    if(!best||r.fx<best.fx)best=r;
+  }
+  const mu=best.x[0],sigma=Math.exp(best.x[1]),xi=best.x[2];
+  return{mu,sigma,xi,logLik:-best.fx,n:data.length};
+}
+function fitGPD(exceed){
+  const mean=exceed.reduce((a,b)=>a+b,0)/Math.max(1,exceed.length);
+  let best=null;
+  for(const xi0 of[-0.15,0.05,0.25]){
+    const obj=p=>{
+      const sigma=Math.exp(p[0]),xi=p[1];
+      if(xi<-0.8||xi>1.2)return 1e12+1e6*Math.abs(xi);
+      const ll=gpdLogLik(exceed,sigma,xi);
+      return isFinite(ll)?-ll:1e12;
+    };
+    const r=nelderMead(obj,[Math.log(Math.max(1e-6,mean)),xi0],[0.25,0.12],{maxIter:500});
+    if(!best||r.fx<best.fx)best=r;
+  }
+  return{sigma:Math.exp(best.x[0]),xi:best.x[1],logLik:-best.fx,n:exceed.length};
+}
+/* ---------- delta-method SE via numeric Hessian ---------- */
+function numericHessian(f,x){
+  const n=x.length,H=Array.from({length:n},()=>new Array(n).fill(0));
+  const h=x.map(v=>1e-4*Math.max(1,Math.abs(v)));
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const pp=x.slice(),pm=x.slice(),mp=x.slice(),mm=x.slice();
+    pp[i]+=h[i];pp[j]+=h[j];pm[i]+=h[i];pm[j]-=h[j];
+    mp[i]-=h[i];mp[j]+=h[j];mm[i]-=h[i];mm[j]-=h[j];
+    H[i][j]=(f(pp)-f(pm)-f(mp)+f(mm))/(4*h[i]*h[j]);
+  }
+  return H;
+}
+function invertMatrix(A){
+  const n=A.length,M=A.map((row,i)=>[...row,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+  for(let col=0;col<n;col++){
+    let piv=col;for(let r=col+1;r<n;r++)if(Math.abs(M[r][col])>Math.abs(M[piv][col]))piv=r;
+    if(Math.abs(M[piv][col])<1e-14)return null;
+    [M[col],M[piv]]=[M[piv],M[col]];
+    const d=M[col][col];for(let j=0;j<2*n;j++)M[col][j]/=d;
+    for(let r=0;r<n;r++){if(r===col)continue;const f=M[r][col];
+      for(let j=0;j<2*n;j++)M[r][j]-=f*M[col][j];}
+  }
+  return M.map(row=>row.slice(n));
+}
+function deltaSE(negLogLik,theta,gradFn){
+  const H=numericHessian(negLogLik,theta),inv=invertMatrix(H);
+  if(!inv)return{se:NaN,cov:null};
+  const g=gradFn(theta);let v=0;
+  for(let i=0;i<g.length;i++)for(let j=0;j<g.length;j++)v+=g[i]*inv[i][j]*g[j];
+  return{se:v>0?Math.sqrt(v):NaN,cov:inv};
+}
+function numericGrad(f,x){
+  return x.map((v,i)=>{const h=1e-5*Math.max(1,Math.abs(v));
+    const a=x.slice(),b=x.slice();a[i]+=h;b[i]-=h;return (f(a)-f(b))/(2*h);});
+}
+/* ---------- profile-likelihood CI for return level ---------- */
+const CHI2_95_1=3.841458820694124;
+function profileRoot(deviance,est,dir,scale){
+  // find z on dir side of est where deviance(z)=CHI2; deviance(est)~0
+  let step=Math.max(1e-6,scale),zIn=est,zOut=null;
+  for(let k=0;k<60;k++){
+    const z=est+dir*step;
+    if(deviance(z)>=CHI2_95_1){zOut=z;break;}
+    zIn=z;step*=1.7;
+    if(step>1e7)return dir>0?Infinity:-Infinity;
+  }
+  if(zOut===null)return dir>0?Infinity:-Infinity;
+  for(let i=0;i<45;i++){
+    const mid=(zIn+zOut)/2;
+    if(deviance(mid)>=CHI2_95_1)zOut=mid;else zIn=mid;
+  }
+  return (zIn+zOut)/2;
+}
+function gevProfileLogLik(data,T,z,start){
+  // mu expressed through z: z = mu + sigma/xi*(y^-xi -1), y=-ln(1-1/T)
+  const y=-Math.log(1-1/T);
+  const obj=p=>{
+    const sigma=Math.exp(p[0]),xi=p[1];
+    if(xi<-0.8||xi>1.2)return 1e12;
+    let mu;
+    if(Math.abs(xi)<1e-8)mu=z+sigma*Math.log(y);
+    else mu=z-sigma/xi*(Math.pow(y,-xi)-1);
+    const ll=gevLogLik(data,mu,sigma,xi);
+    return isFinite(ll)?-ll:1e12;
+  };
+  const r=nelderMead(obj,[Math.log(start.sigma),start.xi],[0.15,0.08],{maxIter:400});
+  return -r.fx;
+}
+function gevProfileCI(data,fit,T){
+  const est=gevReturnLevel(T,fit.mu,fit.sigma,fit.xi);
+  const dev=z=>Math.max(0,2*(fit.logLik-gevProfileLogLik(data,T,z,fit)));
+  const scale=Math.max(0.5,fit.sigma);
+  return{est,lo:profileRoot(dev,est,-1,scale),hi:profileRoot(dev,est,1,scale)};
+}
+function gpdProfileLogLik(exceed,T,z,u,zeta,nPerYear,start){
+  const m=T*(nPerYear||365)*zeta;
+  const obj=p=>{
+    const xi=p[0];
+    if(xi<-0.8||xi>1.2)return 1e12;
+    let sigma;
+    if(Math.abs(xi)<1e-8)sigma=(z-u)/Math.log(m);
+    else sigma=xi*(z-u)/(Math.pow(m,xi)-1);
+    if(!(sigma>0))return 1e12;
+    const ll=gpdLogLik(exceed,sigma,xi);
+    return isFinite(ll)?-ll:1e12;
+  };
+  const r=nelderMead(obj,[start.xi],[0.08],{maxIter:300});
+  return -r.fx;
+}
+function gpdProfileCI(exceed,fit,T,u,zeta,nPerYear){
+  const est=gpdReturnLevel(T,u,fit.sigma,fit.xi,zeta,nPerYear);
+  const dev=z=>z<=u?1e9:Math.max(0,2*(fit.logLik-
+    gpdProfileLogLik(exceed,T,z,u,zeta,nPerYear,fit)));
+  const scale=Math.max(0.5,fit.sigma);
+  return{est,lo:Math.max(u,profileRoot(dev,est,-1,scale)),hi:profileRoot(dev,est,1,scale)};
+}
+/* ---------- threshold diagnostics ---------- */
+function meanExcess(data,thresholds){
+  return thresholds.map(u=>{
+    const ex=data.filter(v=>v>u);
+    return{u,n:ex.length,e:ex.length?ex.reduce((a,v)=>a+(v-u),0)/ex.length:NaN};
+  });
+}
+function thresholdStability(data,thresholds){
+  return thresholds.map(u=>{
+    const ex=data.filter(v=>v>u).map(v=>v-u);
+    if(ex.length<25)return{u,n:ex.length,xi:NaN,sigma:NaN,sigmaStar:NaN};
+    const f=fitGPD(ex);
+    return{u,n:ex.length,xi:f.xi,sigma:f.sigma,sigmaStar:f.sigma-f.xi*u};
+  });
+}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const state={daily:[],annualMax:[],gev:null,gpd:null,u:0,zeta:0,exceed:[],
+  rlGrid:[],table:[],stab:[],me:[],chosen:null};
+function ctxOf(id){const c=$(id);if(!c)return null;try{return c.getContext("2d");}catch(e){return null;}}
+function fmt(x,d){return x==null||!isFinite(x)?(x===Infinity?"∞":"—"):Number(x).toFixed(d==null?2:d);}
+function readControls(){
+  return{xi:+$("xi").value,years:+$("years").value,seed:Math.max(1,+$("seed").value||1),
+    threshq:+$("threshq").value,T:Math.pow(10,+$("period").value)};
+}
+function syncLabels(c){
+  $("xi-v").textContent=fmt(c.xi);$("years-v").textContent=c.years;
+  $("threshq-v").textContent=fmt(c.threshq,3);$("period-v").textContent=fmt(c.T,0)+" 年";
+}
+function regenerate(){
+  const c=readControls();syncLabels(c);
+  const g=generateDaily(c.xi,c.years,c.seed);
+  state.daily=g.daily;state.annualMax=g.annualMax;
+  $("data-pill").textContent="日資料 "+g.daily.length.toLocaleString()+" 筆 · 年最大值 "+
+    g.annualMax.length+" 筆 · 最大觀測 "+fmt(Math.max(...g.annualMax),1);
+  analyse();
+}
+function analyse(){
+  const c=readControls();syncLabels(c);
+  if(!state.daily.length)return;
+  state.gev=fitGEV(state.annualMax);
+  state.u=quantileOf(state.daily,c.threshq);
+  state.exceed=state.daily.filter(v=>v>state.u).map(v=>v-state.u);
+  state.zeta=state.exceed.length/state.daily.length;
+  state.gpd=fitGPD(state.exceed);
+  // return-level grid with GEV profile band + GPD delta band
+  const Ts=[2,3,5,7,10,15,20,30,50,75,100,150,200,300,500,750,1000];
+  const gpdNegLL=p=>{const ll=gpdLogLik(state.exceed,p[0],p[1]);return isFinite(ll)?-ll:1e12;};
+  state.rlGrid=Ts.map(T=>{
+    const prof=gevProfileCI(state.annualMax,state.gev,T);
+    const gpdEst=gpdReturnLevel(T,state.u,state.gpd.sigma,state.gpd.xi,state.zeta,365);
+    const {se}=deltaSE(gpdNegLL,[state.gpd.sigma,state.gpd.xi],
+      th=>numericGrad(p=>gpdReturnLevel(T,state.u,p[0],p[1],state.zeta,365),th));
+    return{T,gev:prof.est,gevLo:prof.lo,gevHi:prof.hi,gpd:gpdEst,
+      gpdLo:gpdEst-1.96*se,gpdHi:gpdEst+1.96*se,
+      theory:theoreticalReturnLevel(c.xi,T,365)};
+  });
+  state.table=[10,50,100,500].map(T=>({
+    T,gev:gevProfileCI(state.annualMax,state.gev,T),
+    gpd:gpdProfileCI(state.exceed,state.gpd,T,state.u,state.zeta,365),
+    theory:theoreticalReturnLevel(c.xi,T,365)}));
+  state.chosen={T:c.T,
+    gev:gevProfileCI(state.annualMax,state.gev,c.T),
+    gpd:gpdProfileCI(state.exceed,state.gpd,c.T,state.u,state.zeta,365),
+    theory:theoreticalReturnLevel(c.xi,c.T,365)};
+  const qs=[0.90,0.93,0.95,0.965,0.975,0.98,0.985,0.99,0.993,0.995];
+  const ths=qs.map(q=>quantileOf(state.daily,q));
+  state.stab=thresholdStability(state.daily,ths);
+  state.me=meanExcess(state.daily,ths);
+  $("fit-pill").textContent="閾值 u="+fmt(state.u,1)+" · 超出量 "+state.exceed.length+" 筆 · ζu="+fmt(state.zeta,4);
+  drawAll(c);renderStats(c);renderTable();
+}
+function axes(g,W,H,pad){g.strokeStyle="#27444a";g.lineWidth=1;g.beginPath();
+  g.moveTo(pad.l,pad.t);g.lineTo(pad.l,H-pad.b);g.lineTo(W-pad.r,H-pad.b);g.stroke();}
+function drawRL(c){
+  const g=ctxOf("cv-rl");if(!g)return;const cv=$("cv-rl"),W=cv.width,H=cv.height;
+  const pad={l:52,r:16,t:16,b:36},grid=state.rlGrid;
+  const finite=grid.flatMap(r=>[r.gev,r.gpd,r.theory,
+    isFinite(r.gevHi)?r.gevHi:r.gev*1.5,r.gevLo,...state.annualMax]);
+  let lo=Math.min(...finite),hi=Math.max(...finite);
+  const m=(hi-lo)*0.08+1;lo-=m;hi+=m;
+  const X=T=>pad.l+(W-pad.l-pad.r)*(Math.log10(T)-Math.log10(1.5))/(3-Math.log10(1.5));
+  const Y=v=>pad.t+(H-pad.t-pad.b)*(hi-v)/(hi-lo);
+  g.clearRect(0,0,W,H);axes(g,W,H,pad);
+  g.fillStyle="#9db8b4";g.font="12px system-ui";
+  g.textAlign="right";
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.fillText(fmt(v,0),pad.l-6,Y(v)+4);
+    g.strokeStyle="rgba(39,68,74,.5)";g.beginPath();g.moveTo(pad.l,Y(v));g.lineTo(W-pad.r,Y(v));g.stroke();}
+  g.textAlign="center";
+  [2,5,10,20,50,100,200,500,1000].forEach(T=>g.fillText(T,X(T),H-18));
+  g.fillText("重現期 T（年，log 尺度）",W/2,H-4);
+  // GEV profile band
+  g.fillStyle="rgba(45,212,191,.18)";g.beginPath();
+  grid.forEach((r,i)=>{const x=X(r.T),y=Y(Math.min(hi,isFinite(r.gevHi)?r.gevHi:hi));
+    i?g.lineTo(x,y):g.moveTo(x,y);});
+  [...grid].reverse().forEach(r=>g.lineTo(X(r.T),Y(Math.max(lo,r.gevLo))));
+  g.closePath();g.fill();
+  const line=(get,color,dash,width)=>{g.strokeStyle=color;g.lineWidth=width||2.2;
+    g.setLineDash(dash||[]);g.beginPath();
+    grid.forEach((r,i)=>{const v=get(r);if(!isFinite(v))return;
+      const x=X(r.T),y=Y(Math.max(lo,Math.min(hi,v)));i?g.lineTo(x,y):g.moveTo(x,y);});
+    g.stroke();g.setLineDash([]);};
+  line(r=>r.gpdHi,"rgba(251,191,36,.55)",[4,4],1.4);
+  line(r=>r.gpdLo,"rgba(251,191,36,.55)",[4,4],1.4);
+  line(r=>r.theory,"rgba(233,244,242,.75)",[2,3],1.6);
+  line(r=>r.gpd,"#fbbf24",[],2.2);
+  line(r=>r.gev,"#2dd4bf",[],2.6);
+  // annual maxima at empirical return periods
+  const sorted=[...state.annualMax].sort((a,b)=>a-b),n=sorted.length;
+  g.fillStyle="rgba(251,113,133,.85)";
+  sorted.forEach((v,i)=>{const T=1/(1-(i+0.5)/n);
+    if(T>1000)return;g.beginPath();g.arc(X(Math.max(1.6,T)),Y(v),3,0,7);g.fill();});
+  // chosen T marker
+  g.strokeStyle="rgba(233,244,242,.5)";g.setLineDash([5,4]);g.beginPath();
+  g.moveTo(X(c.T),pad.t);g.lineTo(X(c.T),H-pad.b);g.stroke();g.setLineDash([]);
+}
+function drawQQ(){
+  const g=ctxOf("cv-qq");if(!g)return;const cv=$("cv-qq"),W=cv.width,H=cv.height;
+  const pad={l:48,r:14,t:14,b:34};
+  const sorted=[...state.annualMax].sort((a,b)=>a-b),n=sorted.length;
+  const theo=sorted.map((_,i)=>gevQuantile((i+0.5)/n,state.gev.mu,state.gev.sigma,state.gev.xi));
+  const lo=Math.min(...sorted,...theo),hi=Math.max(...sorted,...theo),m=(hi-lo)*0.07+0.5;
+  const X=v=>pad.l+(W-pad.l-pad.r)*(v-(lo-m))/((hi+m)-(lo-m));
+  const Y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-(lo-m))/((hi+m)-(lo-m)));
+  g.clearRect(0,0,W,H);axes(g,W,H,pad);
+  g.strokeStyle="rgba(157,184,180,.6)";g.setLineDash([5,4]);g.beginPath();
+  g.moveTo(X(lo-m),Y(lo-m));g.lineTo(X(hi+m),Y(hi+m));g.stroke();g.setLineDash([]);
+  g.fillStyle="#2dd4bf";
+  sorted.forEach((v,i)=>{g.beginPath();g.arc(X(theo[i]),Y(v),3.2,0,7);g.fill();});
+  g.fillStyle="#9db8b4";g.font="12px system-ui";g.textAlign="center";
+  g.fillText("GEV 理論分位 →",W/2,H-8);
+  g.save();g.translate(13,H/2);g.rotate(-Math.PI/2);g.fillText("經驗年最大值 →",0,0);g.restore();
+}
+function drawStab(c){
+  const g=ctxOf("cv-stab");if(!g)return;const cv=$("cv-stab"),W=cv.width,H=cv.height;
+  const pad={l:44,r:44,t:18,b:34},stab=state.stab.filter(s=>isFinite(s.xi));
+  if(!stab.length)return;
+  const us=stab.map(s=>s.u),uLo=Math.min(...us),uHi=Math.max(...us);
+  const xis=stab.map(s=>s.xi),xiLo=Math.min(...xis,c.xi)-0.08,xiHi=Math.max(...xis,c.xi)+0.08;
+  const ss=stab.map(s=>s.sigmaStar),sLo=Math.min(...ss),sHi=Math.max(...ss),sm=(sHi-sLo)*0.15+0.5;
+  const X=u=>pad.l+(W-pad.l-pad.r)*(u-uLo)/Math.max(1e-9,uHi-uLo);
+  const Yxi=v=>pad.t+(H-pad.t-pad.b)*(xiHi-v)/(xiHi-xiLo);
+  const Ys=v=>pad.t+(H-pad.t-pad.b)*((sHi+sm)-v)/((sHi+sm)-(sLo-sm));
+  g.clearRect(0,0,W,H);axes(g,W,H,pad);
+  g.strokeStyle="rgba(233,244,242,.6)";g.setLineDash([4,4]);g.beginPath();
+  g.moveTo(pad.l,Yxi(c.xi));g.lineTo(W-pad.r,Yxi(c.xi));g.stroke();g.setLineDash([]);
+  const plot=(get,Y,color)=>{g.strokeStyle=color;g.lineWidth=2.2;g.beginPath();
+    stab.forEach((s,i)=>i?g.lineTo(X(s.u),Y(get(s))):g.moveTo(X(s.u),Y(get(s))));g.stroke();
+    g.fillStyle=color;stab.forEach(s=>{g.beginPath();g.arc(X(s.u),Y(get(s)),3.2,0,7);g.fill();});};
+  plot(s=>s.xi,Yxi,"#2dd4bf");
+  plot(s=>s.sigmaStar,Ys,"#fbbf24");
+  g.strokeStyle="rgba(251,113,133,.8)";g.beginPath();
+  g.moveTo(X(state.u),pad.t);g.lineTo(X(state.u),H-pad.b);g.stroke();
+  g.font="12px system-ui";g.fillStyle="#2dd4bf";g.textAlign="left";
+  g.fillText("ξ(u) 左軸",pad.l+2,pad.t-4);
+  g.fillStyle="#fbbf24";g.textAlign="right";g.fillText("σ*(u) 右軸",W-pad.r-2,pad.t-4);
+  g.fillStyle="#9db8b4";g.textAlign="center";g.fillText("閾值 u →",W/2,H-8);
+  g.textAlign="right";g.fillText(fmt(xiHi,2),pad.l-5,Yxi(xiHi)+10);
+  g.fillText(fmt(xiLo,2),pad.l-5,Yxi(xiLo));
+}
+function drawME(){
+  const g=ctxOf("cv-me");if(!g)return;const cv=$("cv-me"),W=cv.width,H=cv.height;
+  const pad={l:48,r:16,t:16,b:34},me=state.me.filter(d=>isFinite(d.e));
+  if(!me.length)return;
+  const uLo=Math.min(...me.map(d=>d.u)),uHi=Math.max(...me.map(d=>d.u));
+  const eLo=0,eHi=Math.max(...me.map(d=>d.e))*1.15+0.5;
+  const X=u=>pad.l+(W-pad.l-pad.r)*(u-uLo)/Math.max(1e-9,uHi-uLo);
+  const Y=e=>pad.t+(H-pad.t-pad.b)*(1-e/eHi);
+  g.clearRect(0,0,W,H);axes(g,W,H,pad);
+  g.strokeStyle="#fb7185";g.lineWidth=2.2;g.beginPath();
+  me.forEach((d,i)=>i?g.lineTo(X(d.u),Y(d.e)):g.moveTo(X(d.u),Y(d.e)));g.stroke();
+  g.fillStyle="#fb7185";
+  me.forEach(d=>{g.beginPath();g.arc(X(d.u),Y(d.e),3.4,0,7);g.fill();});
+  g.strokeStyle="rgba(45,212,191,.8)";g.setLineDash([5,4]);g.beginPath();
+  g.moveTo(X(state.u),pad.t);g.lineTo(X(state.u),H-pad.b);g.stroke();g.setLineDash([]);
+  g.fillStyle="#9db8b4";g.font="12px system-ui";g.textAlign="center";
+  g.fillText("閾值 u →（綠虛線＝目前閾值）",W/2,H-8);
+  g.textAlign="right";g.fillText(fmt(eHi,0),pad.l-6,Y(eHi)+10);
+  g.textAlign="left";g.fillText("e(u)",pad.l+4,pad.t+4);
+}
+function drawAll(c){drawRL(c);drawQQ();drawStab(c);drawME();}
+function statHTML(k,v){return '<div class="stat"><div class="v">'+v+'</div><div class="k">'+k+'</div></div>';}
+function ciText(ci){return "["+fmt(ci.lo,1)+", "+fmt(ci.hi,1)+"]";}
+function renderStats(c){
+  const ch=state.chosen;
+  const gevNegLL=p=>{const ll=gevLogLik(state.annualMax,p[0],p[1],p[2]);return isFinite(ll)?-ll:1e12;};
+  const {cov}=deltaSE(gevNegLL,[state.gev.mu,state.gev.sigma,state.gev.xi],()=>[0,0,1]);
+  const xiSE=cov&&cov[2][2]>0?Math.sqrt(cov[2][2]):NaN;
+  const asym=isFinite(ch.gev.hi)&&ch.gev.est>ch.gev.lo
+    ?(ch.gev.hi-ch.gev.est)/Math.max(1e-9,ch.gev.est-ch.gev.lo):Infinity;
+  $("stats").innerHTML=
+    statHTML("GEV μ / σ",fmt(state.gev.mu,1)+" / "+fmt(state.gev.sigma,1))+
+    statHTML("GEV ξ̂ ± SE",fmt(state.gev.xi,3)+" ± "+fmt(xiSE,3))+
+    statHTML("GPD σu / ξ̂",fmt(state.gpd.sigma,1)+" / "+fmt(state.gpd.xi,3))+
+    statHTML("真 ξ（範例）",fmt(c.xi,2))+
+    statHTML(fmt(c.T,0)+" 年 GEV return level",fmt(ch.gev.est,1))+
+    statHTML("GEV 輪廓 95% CI",ciText(ch.gev))+
+    statHTML(fmt(c.T,0)+" 年 GPD return level",fmt(ch.gpd.est,1))+
+    statHTML("GPD 輪廓 95% CI",ciText(ch.gpd))+
+    statHTML("母體理論近似",fmt(ch.theory,1))+
+    statHTML("GEV CI 不對稱比（上/下）",fmt(asym,1)+"×");
+}
+function renderTable(){
+  $("tbl").querySelector("tbody").innerHTML=state.table.map(r=>
+    "<tr><td>"+r.T+" 年</td><td>"+fmt(r.gev.est,1)+"</td><td>"+ciText(r.gev)+
+    "</td><td>"+fmt(r.gpd.est,1)+"</td><td>"+ciText(r.gpd)+
+    "</td><td>"+fmt(r.theory,1)+"</td></tr>").join("");
+}
+document.querySelectorAll("#presets button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#presets button").forEach(x=>x.setAttribute("aria-pressed","false"));
+  b.setAttribute("aria-pressed","true");$("xi").value=b.dataset.xi;regenerate();
+}));
+$("regen").addEventListener("click",regenerate);
+["xi","years"].forEach(id=>$(id).addEventListener("input",()=>{
+  document.querySelectorAll("#presets button").forEach(x=>x.setAttribute("aria-pressed","false"));
+  regenerate();}));
+$("seed").addEventListener("change",regenerate);
+["threshq","period"].forEach(id=>$(id).addEventListener("input",analyse));
+regenerate();
+
+window.__app={makeRng,logGamma,regIncompleteBeta,tCDF,tQuantile,PARENT,parentSample,
+  parentQuantile,theoreticalReturnLevel,generateDaily,gevCDF,gevQuantile,gevReturnLevel,
+  gevLogLik,gevRandom,gpdCDF,gpdQuantile,gpdLogLik,gpdReturnLevel,gpdRandom,nelderMead,
+  median,quantileOf,fitGEV,fitGPD,numericHessian,invertMatrix,deltaSE,numericGrad,
+  gevProfileLogLik,gevProfileCI,gpdProfileLogLik,gpdProfileCI,meanExcess,
+  thresholdStability,state,regenerate,analyse};
+</script>
+</body>
+</html>
